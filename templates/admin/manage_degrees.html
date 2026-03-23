@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Degrees{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Manage Degrees</h3>
+  <div class="input-group" style="max-width: 420px;">
+    <input id="degreeName" class="form-control" placeholder="New degree name">
+    <button class="btn btn-primary" onclick="addDegree()">Add</button>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body table-responsive">
+    <table class="table table-striped align-middle">
+      <thead><tr><th>Name</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="3" class="text-center">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const token = localStorage.getItem('token');
+if (!token) location.href = '/login';
+
+async function api(url, options = {}) {
+  return fetch(url, { ...options, headers: { 'Authorization': `Bearer ${token}`, 'Content-Type': 'application/json', ...(options.headers || {}) } });
+}
+
+async function load() {
+  const res = await api('/api/admin/degrees');
+  const data = await res.json();
+  const tbody = document.getElementById('rows');
+  tbody.innerHTML = (data || []).map(d => `
+    <tr>
+      <td>${d.name}</td>
+      <td>${d.isActive ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>'}</td>
+      <td>
+        <button class="btn btn-sm btn-outline-warning" onclick='renameDegree("${d._id}", ${JSON.stringify(d.name)})'>Rename</button>
+        <button class="btn btn-sm btn-outline-danger" onclick='del("${d._id}")'>Delete</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="3" class="text-center">No degrees</td></tr>';
+}
+
+async function addDegree() {
+  const name = document.getElementById('degreeName').value.trim();
+  if (!name) return;
+  await api('/api/admin/degrees', { method: 'POST', body: JSON.stringify({ name }) });
+  document.getElementById('degreeName').value = '';
+  load();
+}
+
+async function renameDegree(id, oldName) {
+  const name = prompt('New degree name', oldName || '');
+  if (!name) return;
+  await api(`/api/admin/degrees/${id}`, { method: 'PUT', body: JSON.stringify({ name }) });
+  load();
+}
+
+async function del(id) {
+  if (!confirm('Delete degree and all majors under it?')) return;
+  await api(`/api/admin/degrees/${id}`, { method: 'DELETE' });
+  load();
+}
+
+document.addEventListener('DOMContentLoaded', load);
+</script>
+{% endblock %}

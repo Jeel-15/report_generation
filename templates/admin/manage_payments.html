@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Payments{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h3>Payments</h3>
+  <div class="d-flex gap-2">
+    <input id="from" type="date" class="form-control">
+    <input id="to" type="date" class="form-control">
+    <button class="btn btn-primary" onclick="load()">Filter</button>
+  </div>
+</div>
+<div class="card shadow-sm">
+  <div class="card-body table-responsive">
+    <table class="table table-striped align-middle">
+      <thead><tr><th>User</th><th>Service</th><th>Total</th><th>Status</th><th>Date</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="text-center">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const token = localStorage.getItem('token');
+if (!token) location.href = '/login';
+
+async function load() {
+  const from = document.getElementById('from').value;
+  const to = document.getElementById('to').value;
+  const qs = new URLSearchParams();
+  if (from) qs.set('from', from);
+  if (to) qs.set('to', to);
+  const res = await fetch('/api/admin/payments' + (qs.toString() ? `?${qs.toString()}` : ''), {
+    headers: { 'Authorization': `Bearer ${token}` }
+  });
+  const data = await res.json();
+  document.getElementById('rows').innerHTML = (data || []).map(p => `
+    <tr>
+      <td>${p.user?.name || '-'}<br><small>${p.user?.email || ''}</small></td>
+      <td>${p.service?.name || p.service || '-'}</td>
+      <td>₹${p.totalAmount || 0}</td>
+      <td>${p.status}</td>
+      <td>${p.createdAt ? new Date(p.createdAt).toLocaleString() : '-'}</td>
+    </tr>`).join('') || '<tr><td colspan="5" class="text-center">No payments</td></tr>';
+}
+
+document.addEventListener('DOMContentLoaded', load);
+</script>
+{% endblock %}

@@ -1,0 +1,468 @@
+{% extends "base.html" %}
+
+{% block title %}My Profile - Anti-Report{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-12">
+        <h2 class="mb-1">My Profile</h2>
+        <p class="text-muted mb-0">Complete all details before generating your final internship report.</p>
+    </div>
+</div>
+
+<div id="profileAlert" class="alert d-none" role="alert"></div>
+
+<ul class="nav nav-pills mb-4" id="profileTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="personal-tab" data-bs-toggle="pill" data-bs-target="#personal-pane" type="button">Personal</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="college-tab" data-bs-toggle="pill" data-bs-target="#college-pane" type="button">College</button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="industry-tab" data-bs-toggle="pill" data-bs-target="#industry-pane" type="button">Industry</button>
+    </li>
+</ul>
+
+<div class="tab-content" id="profileTabsContent">
+    <div class="tab-pane fade show active" id="personal-pane" role="tabpanel" aria-labelledby="personal-tab">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Personal Details</h5>
+                <form id="personalForm" class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Name</label>
+                        <input type="text" class="form-control" id="personalName" required>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Phone</label>
+                        <input type="text" class="form-control" id="personalPhone">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">WhatsApp</label>
+                        <input type="text" class="form-control" id="personalWhatsapp">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Village/City</label>
+                        <input type="text" class="form-control" id="personalCity">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Tehsil</label>
+                        <input type="text" class="form-control" id="personalTehsil">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">District</label>
+                        <input type="text" class="form-control" id="personalDistrict">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">State</label>
+                        <input type="text" class="form-control" id="personalState">
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary" id="savePersonalBtn">Save Personal Details</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="college-pane" role="tabpanel" aria-labelledby="college-tab">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h5 class="card-title mb-3">College Details</h5>
+                <form id="collegeForm" class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label">University</label>
+                        <select class="form-select" id="collegeUniversity"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Add University</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newUniversity" placeholder="New university">
+                            <button type="button" class="btn btn-outline-primary" id="addUniversityBtn">Add</button>
+                        </div>
+                    </div>
+
+                    <div class="col-md-8">
+                        <label class="form-label">College</label>
+                        <select class="form-select" id="collegeCollege"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Add College</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newCollege" placeholder="New college">
+                            <button type="button" class="btn btn-outline-primary" id="addCollegeBtn">Add</button>
+                        </div>
+                        <div class="mt-2 d-flex gap-2 align-items-center">
+                            <input type="file" class="form-control form-control-sm" id="newCollegeLogoFile" accept="image/*">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="uploadCollegeLogoBtn">Upload Logo</button>
+                        </div>
+                        <small id="newCollegeLogoHint" class="text-muted"></small>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Degree</label>
+                        <select class="form-select" id="collegeDegree"></select>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Major</label>
+                        <select class="form-select" id="collegeMajor"></select>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Roll Number</label>
+                        <input type="text" class="form-control" id="collegeRollNumber">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Enrollment Number</label>
+                        <input type="text" class="form-control" id="collegeEnrollmentNumber">
+                    </div>
+
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary" id="saveCollegeBtn">Save College Details</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="tab-pane fade" id="industry-pane" role="tabpanel" aria-labelledby="industry-tab">
+        <div class="card shadow-sm border-0">
+            <div class="card-body">
+                <h5 class="card-title mb-3">Industry Details</h5>
+                <form id="industryForm" class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label">Industry/Company</label>
+                        <select class="form-select" id="industrySelect"></select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label">Add Industry</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="newIndustry" placeholder="New industry">
+                            <button type="button" class="btn btn-outline-primary" id="addIndustryBtn">Add</button>
+                        </div>
+                        <div class="mt-2 d-flex gap-2 align-items-center">
+                            <input type="file" class="form-control form-control-sm" id="newIndustryLogoFile" accept="image/*">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" id="uploadIndustryLogoBtn">Upload Logo</button>
+                        </div>
+                        <small id="newIndustryLogoHint" class="text-muted"></small>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Supervisor Name</label>
+                        <input type="text" class="form-control" id="industrySupervisorName">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label">Supervisor Contact</label>
+                        <input type="text" class="form-control" id="industrySupervisorContact">
+                    </div>
+
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-success" id="saveIndustryBtn">Save Industry Details</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/login';
+
+    const authHeaders = {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+    };
+
+    let profile = null;
+    let degrees = [];
+    let majors = [];
+    let universities = [];
+    let colleges = [];
+    let industries = [];
+    let newCollegeLogoPath = '';
+    let newIndustryLogoPath = '';
+
+    function showAlert(type, text) {
+        const box = document.getElementById('profileAlert');
+        box.className = `alert alert-${type}`;
+        box.textContent = text;
+        box.classList.remove('d-none');
+        setTimeout(() => box.classList.add('d-none'), 3500);
+    }
+
+    function setSelectOptions(selectId, items, valueField, labelField, placeholder, selectedValue = '') {
+        const select = document.getElementById(selectId);
+        const options = [`<option value="">${placeholder}</option>`];
+        items.forEach(item => {
+            const selected = String(selectedValue) === String(item[valueField]) ? 'selected' : '';
+            options.push(`<option value="${item[valueField]}" ${selected}>${item[labelField]}</option>`);
+        });
+        select.innerHTML = options.join('');
+    }
+
+    async function apiGet(url) {
+        const res = await fetch(url, { headers: { 'Authorization': `Bearer ${token}` } });
+        if (!res.ok) throw new Error('API error');
+        return res.json();
+    }
+
+    async function uploadLogo(type, fileInputId, hintId) {
+        const fileInput = document.getElementById(fileInputId);
+        const file = fileInput.files && fileInput.files[0];
+        if (!file) {
+            showAlert('warning', 'Please select an image first');
+            return '';
+        }
+
+        const fd = new FormData();
+        fd.append('logo', file);
+        const res = await fetch(`/api/upload/logo/${type}`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` },
+            body: fd
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'Logo upload failed');
+
+        const hint = document.getElementById(hintId);
+        hint.textContent = `Logo uploaded: ${data.path}`;
+        return data.path;
+    }
+
+    async function loadMajors(degreeId, selectedMajor = '') {
+        majors = degreeId ? await apiGet(`/api/student/majors/${degreeId}`) : [];
+        setSelectOptions('collegeMajor', majors, '_id', 'name', 'Select major', selectedMajor);
+    }
+
+    async function loadColleges(universityId, selectedCollege = '') {
+        colleges = universityId ? await apiGet(`/api/student/colleges?university=${encodeURIComponent(universityId)}`) : [];
+        setSelectOptions('collegeCollege', colleges, '_id', 'name', 'Select college', selectedCollege);
+    }
+
+    async function loadBootstrapData() {
+        const [profileData, degreeData, universityData, industryData] = await Promise.all([
+            apiGet('/api/student/profile'),
+            apiGet('/api/student/degrees'),
+            apiGet('/api/student/universities'),
+            apiGet('/api/student/industries')
+        ]);
+
+        profile = profileData;
+        degrees = degreeData;
+        universities = universityData;
+        industries = industryData;
+
+        document.getElementById('personalName').value = profile.name || '';
+        document.getElementById('personalPhone').value = profile.phone || '';
+        document.getElementById('personalWhatsapp').value = profile.whatsapp || '';
+        document.getElementById('personalCity').value = profile.villageCityName || '';
+        document.getElementById('personalTehsil').value = profile.tehsil || '';
+        document.getElementById('personalDistrict').value = profile.district || '';
+        document.getElementById('personalState').value = profile.state || '';
+
+        setSelectOptions('collegeUniversity', universities, '_id', 'name', 'Select university', profile.university?._id || '');
+        setSelectOptions('collegeDegree', degrees, '_id', 'name', 'Select degree', profile.degree?._id || '');
+        setSelectOptions('industrySelect', industries, '_id', 'name', 'Select industry', profile.industry?._id || '');
+
+        document.getElementById('collegeRollNumber').value = profile.rollNumber || '';
+        document.getElementById('collegeEnrollmentNumber').value = profile.enrollmentNumber || '';
+        document.getElementById('industrySupervisorName').value = profile.supervisorName || '';
+        document.getElementById('industrySupervisorContact').value = profile.supervisorContact || '';
+
+        await loadMajors(profile.degree?._id || '', profile.major?._id || '');
+        await loadColleges(profile.university?._id || '', profile.college?._id || '');
+    }
+
+    async function saveProfileSection(url, payload, successMsg, btnId, successRedirect = false) {
+        const btn = document.getElementById(btnId);
+        const original = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Saving...';
+
+        try {
+            const res = await fetch(url, {
+                method: 'PUT',
+                headers: authHeaders,
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                showAlert('danger', data.message || 'Save failed');
+                return;
+            }
+            showAlert('success', successMsg);
+            if (successRedirect) {
+                const userRaw = localStorage.getItem('user');
+                if (userRaw) {
+                    const user = JSON.parse(userRaw);
+                    user.profileCompleted = true;
+                    localStorage.setItem('user', JSON.stringify(user));
+                }
+            }
+        } catch (e) {
+            showAlert('danger', 'Network error while saving');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = original;
+        }
+    }
+
+    document.getElementById('collegeUniversity').addEventListener('change', async (e) => {
+        await loadColleges(e.target.value, '');
+    });
+
+    document.getElementById('collegeDegree').addEventListener('change', async (e) => {
+        await loadMajors(e.target.value, '');
+    });
+
+    document.getElementById('addUniversityBtn').addEventListener('click', async () => {
+        const input = document.getElementById('newUniversity');
+        const name = input.value.trim();
+        if (!name) return;
+
+        try {
+            const res = await fetch('/api/student/universities', {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({ name })
+            });
+            const university = await res.json();
+            if (!res.ok) {
+                showAlert('danger', university.message || 'Unable to add university');
+                return;
+            }
+
+            input.value = '';
+            universities = await apiGet('/api/student/universities');
+            setSelectOptions('collegeUniversity', universities, '_id', 'name', 'Select university', university._id);
+            await loadColleges(university._id, '');
+            showAlert('success', 'University added');
+        } catch (e) {
+            showAlert('danger', 'Unable to add university');
+        }
+    });
+
+    document.getElementById('addCollegeBtn').addEventListener('click', async () => {
+        const name = document.getElementById('newCollege').value.trim();
+        const university = document.getElementById('collegeUniversity').value;
+        if (!name || !university) {
+            showAlert('warning', 'Select university first and enter college name');
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/student/colleges', {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({ name, university, logo: newCollegeLogoPath })
+            });
+            const college = await res.json();
+            if (!res.ok) {
+                showAlert('danger', college.message || 'Unable to add college');
+                return;
+            }
+
+            document.getElementById('newCollege').value = '';
+            document.getElementById('newCollegeLogoFile').value = '';
+            document.getElementById('newCollegeLogoHint').textContent = '';
+            newCollegeLogoPath = '';
+            await loadColleges(university, college._id);
+            showAlert('success', 'College added');
+        } catch (e) {
+            showAlert('danger', 'Unable to add college');
+        }
+    });
+
+    document.getElementById('addIndustryBtn').addEventListener('click', async () => {
+        const name = document.getElementById('newIndustry').value.trim();
+        if (!name) return;
+
+        try {
+            const res = await fetch('/api/student/industries', {
+                method: 'POST',
+                headers: authHeaders,
+                body: JSON.stringify({ name, logo: newIndustryLogoPath })
+            });
+            const industry = await res.json();
+            if (!res.ok) {
+                showAlert('danger', industry.message || 'Unable to add industry');
+                return;
+            }
+
+            document.getElementById('newIndustry').value = '';
+            document.getElementById('newIndustryLogoFile').value = '';
+            document.getElementById('newIndustryLogoHint').textContent = '';
+            newIndustryLogoPath = '';
+            industries = await apiGet('/api/student/industries');
+            setSelectOptions('industrySelect', industries, '_id', 'name', 'Select industry', industry._id);
+            showAlert('success', 'Industry added');
+        } catch (e) {
+            showAlert('danger', 'Unable to add industry');
+        }
+    });
+
+    document.getElementById('personalForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveProfileSection('/api/student/profile/personal', {
+            name: document.getElementById('personalName').value,
+            phone: document.getElementById('personalPhone').value,
+            whatsapp: document.getElementById('personalWhatsapp').value,
+            villageCityName: document.getElementById('personalCity').value,
+            tehsil: document.getElementById('personalTehsil').value,
+            district: document.getElementById('personalDistrict').value,
+            state: document.getElementById('personalState').value
+        }, 'Personal details saved', 'savePersonalBtn');
+    });
+
+    document.getElementById('collegeForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveProfileSection('/api/student/profile/college', {
+            university: document.getElementById('collegeUniversity').value,
+            college: document.getElementById('collegeCollege').value,
+            degree: document.getElementById('collegeDegree').value,
+            major: document.getElementById('collegeMajor').value,
+            rollNumber: document.getElementById('collegeRollNumber').value,
+            enrollmentNumber: document.getElementById('collegeEnrollmentNumber').value
+        }, 'College details saved', 'saveCollegeBtn');
+    });
+
+    document.getElementById('industryForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await saveProfileSection('/api/student/profile/industry', {
+            industry: document.getElementById('industrySelect').value,
+            supervisorName: document.getElementById('industrySupervisorName').value,
+            supervisorContact: document.getElementById('industrySupervisorContact').value
+        }, 'Industry details saved. Profile completed', 'saveIndustryBtn', true);
+    });
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            document.getElementById('uploadCollegeLogoBtn').addEventListener('click', async () => {
+                try {
+                    newCollegeLogoPath = await uploadLogo('college', 'newCollegeLogoFile', 'newCollegeLogoHint');
+                    showAlert('success', 'College logo uploaded');
+                } catch (e) {
+                    showAlert('danger', e.message || 'College logo upload failed');
+                }
+            });
+
+            document.getElementById('uploadIndustryLogoBtn').addEventListener('click', async () => {
+                try {
+                    newIndustryLogoPath = await uploadLogo('industry', 'newIndustryLogoFile', 'newIndustryLogoHint');
+                    showAlert('success', 'Industry logo uploaded');
+                } catch (e) {
+                    showAlert('danger', e.message || 'Industry logo upload failed');
+                }
+            });
+
+            await loadBootstrapData();
+        } catch (e) {
+            showAlert('danger', 'Unable to load profile data');
+        }
+    });
+</script>
+{% endblock %}

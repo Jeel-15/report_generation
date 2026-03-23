@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Users - Admin{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-4">
+        <h2 class="mb-4">Manage Users</h2>
+    </div>
+    <div class="col-md-8">
+        <div class="input-group">
+            <input class="form-control" id="searchInput" placeholder="Search by name or email">
+            <button class="btn btn-outline-primary" onclick="loadUsers()">Search</button>
+        </div>
+    </div>
+</div>
+
+<div class="table-responsive">
+    <table class="table table-striped table-hover align-middle">
+        <thead class="table-dark">
+            <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Registered</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="usersTableBody">
+            <tr>
+                <td colspan="6" class="text-center">Loading...</td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<div class="modal fade" id="userModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Student Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="userModalBody">Loading...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/login';
+    let userModal;
+
+    const loadUsers = async () => {
+        try {
+            const q = document.getElementById('searchInput').value.trim();
+            const qs = q ? `?q=${encodeURIComponent(q)}` : '';
+            const res = await fetch('/api/admin/users' + qs, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            const tbody = document.getElementById('usersTableBody');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">No users found.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(u => `
+                <tr>
+                    <td><strong>${u.name}</strong><br><small class="text-muted">${u.phone || 'No phone'}</small></td>
+                    <td>${u.email}</td>
+                    <td><span class="badge bg-secondary">${u.role}</span></td>
+                    <td>${u.isActive ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-danger">Disabled</span>'}</td>
+                    <td>${new Date(u.createdAt).toLocaleDateString()}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" onclick="viewUser('${u._id}')">View</button>
+                        <button class="btn btn-sm btn-outline-warning" onclick="toggleUser('${u._id}')">${u.isActive ? 'Disable' : 'Enable'}</button>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteUser('${u._id}')">Delete</button>
+                    </td>
+                </tr>
+            `).join('');
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const toggleUser = async (id) => {
+        await fetch(`/api/admin/users/${id}/toggle`, {
+            method: 'PUT',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        loadUsers();
+    };
+
+    const deleteUser = async (id) => {
+        if (!confirm('Delete this user and related reports/payments?')) return;
+        await fetch(`/api/admin/users/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        loadUsers();
+    };
+
+    const viewUser = async (id) => {
+        const res = await fetch(`/api/admin/users/${id}`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const u = await res.json();
+        document.getElementById('userModalBody').innerHTML = `
+            <div class="row g-2">
+                <div class="col-md-6"><strong>Name:</strong> ${u.name || '-'}</div>
+                <div class="col-md-6"><strong>Email:</strong> ${u.email || '-'}</div>
+                <div class="col-md-6"><strong>Phone:</strong> ${u.phone || '-'}</div>
+                <div class="col-md-6"><strong>Status:</strong> ${u.isActive ? 'Active' : 'Inactive'}</div>
+                <div class="col-md-6"><strong>Degree:</strong> ${u.degree?.name || '-'}</div>
+                <div class="col-md-6"><strong>Major:</strong> ${u.major?.name || '-'}</div>
+                <div class="col-md-6"><strong>University:</strong> ${u.university?.name || '-'}</div>
+                <div class="col-md-6"><strong>College:</strong> ${u.college?.name || '-'}</div>
+                <div class="col-md-6"><strong>Industry:</strong> ${u.industry?.name || '-'}</div>
+                <div class="col-md-6"><strong>Supervisor:</strong> ${u.supervisorName || '-'}</div>
+                <div class="col-12"><strong>Address:</strong> ${u.villageCityName || '-'}, ${u.tehsil || '-'}, ${u.district || '-'}, ${u.state || '-'}</div>
+            </div>
+        `;
+        userModal.show();
+    };
+
+    document.addEventListener('DOMContentLoaded', () => {
+        userModal = new bootstrap.Modal(document.getElementById('userModal'));
+        loadUsers();
+    });
+</script>
+{% endblock %}

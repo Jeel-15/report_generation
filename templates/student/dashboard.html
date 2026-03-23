@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+
+{% block title %}My Reports - Student Dashboard{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-6">
+        <h2 class="mb-4">My Internship Reports</h2>
+    </div>
+    <div class="col-6 text-end">
+        <a href="/student/create" class="btn btn-primary">
+            <i class="bi bi-file-earmark-plus"></i> Create New Report
+        </a>
+    </div>
+</div>
+
+<div id="profileReminder"></div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table align-middle table-hover">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Project Title</th>
+                                <th>Academic Year</th>
+                                <th>Status</th>
+                                <th>Created On</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="reportsTableBody">
+                            <tr>
+                                <td colspan="5" class="text-center">Loading your reports...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/login';
+
+    const loadReports = async () => {
+        try {
+            const user = JSON.parse(localStorage.getItem('user') || '{}');
+            if (user.role === 'student' && !user.profileCompleted) {
+                document.getElementById('profileReminder').innerHTML = `
+                    <div class="alert alert-warning">
+                        Complete your profile details before creating a final report.
+                        <a href="/student/profile" class="alert-link">Go to profile</a>
+                    </div>
+                `;
+            }
+
+            const res = await fetch('/api/reports/my', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            const data = await res.json();
+            const tbody = document.getElementById('reportsTableBody');
+            
+            if (res.status === 401 || res.status === 403) {
+                window.location.href = '/login';
+                return;
+            }
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center">You haven\'t created any reports yet.</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(r => {
+                let badgeClass = 'bg-secondary';
+                if (r.status === 'generated') badgeClass = 'bg-success';
+                else if (r.status === 'generating') badgeClass = 'bg-warning text-dark';
+                else if (r.status === 'error') badgeClass = 'bg-danger';
+
+                return `
+                <tr>
+                    <td><strong>${r.projectTitle || 'Untitled'}</strong></td>
+                    <td>${r.academicYear || '-'}</td>
+                    <td><span class="badge ${badgeClass}">${r.status}</span></td>
+                    <td>${new Date(r.createdAt).toLocaleDateString()}</td>
+                    <td>
+                        <a href="/student/report/${r._id}" class="btn btn-sm btn-outline-primary">View / Edit</a>
+                        <button class="btn btn-sm btn-outline-danger" onclick="deleteReport('${r._id}')">Delete</button>
+                    </td>
+                </tr>
+                `;
+            }).join('');
+        } catch (e) {
+            console.error(e);
+            document.getElementById('reportsTableBody').innerHTML = '<tr><td colspan="5" class="text-danger text-center">Failed to load reports.</td></tr>';
+        }
+    };
+
+    const deleteReport = async (id) => {
+        if (!confirm('Delete this report?')) return;
+        await fetch(`/api/reports/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+        loadReports();
+    };
+
+    document.addEventListener('DOMContentLoaded', loadReports);
+</script>
+{% endblock %}

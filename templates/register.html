@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+
+{% block title %}Register - Anti-Report{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-4">
+                <h3 class="text-center mb-3">Create Student Account</h3>
+                <p class="text-center text-muted mb-4">Register to start creating internship reports.</p>
+
+                <div id="registerAlert" class="alert alert-danger d-none" role="alert"></div>
+
+                <form id="registerForm">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Full Name</label>
+                        <input type="text" class="form-control" id="name" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email address</label>
+                        <input type="email" class="form-control" id="email" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="password" class="form-label">Password</label>
+                        <div class="input-group">
+                            <input type="password" class="form-control" id="password" minlength="8" required>
+                            <button class="btn btn-outline-secondary" type="button" id="togglePassword">
+                                <i class="bi bi-eye" id="toggleIcon"></i>
+                            </button>
+                        </div>
+                        <div id="passwordStrength" class="mt-1 small"></div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100" id="registerBtn">Create Account</button>
+                </form>
+
+                <div class="text-center mt-3">
+                    <a href="/login">Already have an account? Login</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const existingToken = localStorage.getItem('token');
+    if (existingToken) {
+        window.location.href = '/student/dashboard';
+    }
+
+    document.getElementById('password').addEventListener('input', function () {
+        const val = this.value;
+        const box = document.getElementById('passwordStrength');
+        if (!val) { box.textContent = ''; return; }
+
+        let strength = 0;
+        if (val.length >= 8) strength++;
+        if (/[A-Z]/.test(val)) strength++;
+        if (/[0-9]/.test(val)) strength++;
+        if (/[^A-Za-z0-9]/.test(val)) strength++;
+
+        const labels = ['', '🔴 Weak', '🟡 Fair', '🟠 Good', '🟢 Strong'];
+        box.textContent = labels[strength] || '🔴 Weak';
+    });
+
+    document.getElementById('togglePassword').addEventListener('click', () => {
+        const input = document.getElementById('password');
+        const icon = document.getElementById('toggleIcon');
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.className = 'bi bi-eye-slash';
+        } else {
+            input.type = 'password';
+            icon.className = 'bi bi-eye';
+        }
+    });
+
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const payload = {
+            name: document.getElementById('name').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            password: document.getElementById('password').value
+        };
+
+        const btn = document.getElementById('registerBtn');
+        const alertBox = document.getElementById('registerAlert');
+
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status"></span> Creating account...';
+        alertBox.classList.add('d-none');
+
+        if (payload.password.length < 8) {
+            alertBox.textContent = 'Password must be at least 8 characters';
+            alertBox.classList.remove('d-none');
+            btn.disabled = false;
+            btn.innerHTML = 'Create Account';
+            return;
+        }
+        if (!/[A-Z]/.test(payload.password)) {
+            alertBox.textContent = 'Password must contain at least one uppercase letter';
+            alertBox.classList.remove('d-none');
+            btn.disabled = false;
+            btn.innerHTML = 'Create Account';
+            return;
+        }
+        if (!/[0-9]/.test(payload.password)) {
+            alertBox.textContent = 'Password must contain at least one number';
+            alertBox.classList.remove('d-none');
+            btn.disabled = false;
+            btn.innerHTML = 'Create Account';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/auth/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+
+            if (!res.ok) {
+                alertBox.textContent = data.message || 'Registration failed';
+                alertBox.classList.remove('d-none');
+                return;
+            }
+
+            localStorage.setItem('token', data.token);
+            localStorage.setItem('user', JSON.stringify(data.user));
+            window.location.href = '/student/profile';
+        } catch (error) {
+            alertBox.textContent = 'Network error. Please try again.';
+            alertBox.classList.remove('d-none');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = 'Create Account';
+        }
+    });
+</script>
+{% endblock %}

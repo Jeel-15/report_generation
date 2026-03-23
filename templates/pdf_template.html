@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{{ report.projectTitle }}</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        @page {
+            size: A4;
+            margin: 20mm;
+        }
+        body {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 12pt;
+            color: #1a1a1a;
+            line-height: 1.8;
+            margin: 0;
+            padding: 0;
+        }
+        .doc-wrap {
+            padding: 0;
+        }
+        .report-page {
+            page-break-inside: avoid-page;
+        }
+        .section-page {
+            page-break-before: always;
+            page-break-inside: auto;
+            page-break-after: auto;
+        }
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 9pt;
+            color: #555;
+            border-bottom: 1px solid #ccc;
+            padding-bottom: 3pt;
+            margin-bottom: 10pt;
+            page-break-after: avoid;
+            page-break-inside: avoid;
+        }
+        .page-content {
+            display: block;
+        }
+        .page-footer {
+            font-size: 9pt;
+            color: #555;
+            text-align: center;
+            border-top: 1px solid #ccc;
+            padding-top: 3pt;
+            margin-top: 10pt;
+            page-break-inside: avoid;
+            page-break-before: avoid;
+        }
+        .cover-page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding-top: 20mm;
+            padding-bottom: 10mm;
+            min-height: 240mm;
+            max-height: 257mm;
+            page-break-after: always;
+            overflow: hidden;
+            border: 3px solid #000;
+            margin: 5mm;
+            padding-left: 10mm;
+            padding-right: 10mm;
+        }
+        .cover-title {
+            font-size: 22pt;
+            font-weight: bold;
+            font-family: 'Times New Roman', Times, serif;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 10mm;
+            color: #000;
+        }
+        .cover-project-title {
+            font-size: 14pt;
+            font-style: italic;
+            text-align: center;
+            margin-bottom: 12mm;
+            color: #222;
+        }
+        .logo-row {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+        .logo {
+            width: 110px;
+            height: 110px;
+            object-fit: contain;
+            border: 1px solid #e5e7eb;
+            border-radius: 8px;
+            padding: 6px;
+            background: #fff;
+        }
+        .cover-info-box {
+            border: 1.5px solid #333;
+            padding: 8mm 10mm;
+            width: 100%;
+            margin-top: 8mm;
+        }
+        .cover-info-row {
+            display: flex;
+            margin-bottom: 5pt;
+            font-size: 11pt;
+        }
+        .cover-info-label {
+            font-weight: bold;
+            min-width: 45mm;
+            color: #000;
+        }
+        .cover-info-value {
+            color: #222;
+            flex: 1;
+        }
+        .section-title {
+            font-family: 'Times New Roman', Times, serif;
+            font-size: 15pt;
+            font-weight: bold;
+            color: #000000;
+            border-bottom: 2px solid #000000;
+            padding-bottom: 4pt;
+            margin-bottom: 16pt;
+            margin-top: 0;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            page-break-after: avoid;
+            page-break-inside: avoid;
+        }
+        .section-content {
+            text-align: justify;
+            font-size: 12pt;
+            line-height: 1.8;
+            color: #1a1a1a;
+            letter-spacing: 0.01em;
+            word-spacing: 0.05em;
+            page-break-inside: auto;
+            orphans: 3;
+            widows: 3;
+        }
+        .section-content br + br {
+            display: block;
+            margin-top: 8pt;
+        }
+        .toc {
+            padding-top: 0;
+        }
+        .toc-title {
+            font-size: 15pt;
+            font-weight: bold;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid #000;
+            padding-bottom: 4pt;
+            margin-bottom: 14pt;
+        }
+        .toc-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            font-size: 11pt;
+            margin-bottom: 8px;
+            border-bottom: 1px dotted #999;
+            padding-bottom: 2pt;
+        }
+        .toc-item-title {
+            font-weight: normal;
+            color: #111;
+        }
+        .toc-item-page {
+            font-weight: bold;
+            color: #111;
+            white-space: nowrap;
+            margin-left: 5mm;
+        }
+    </style>
+</head>
+<body>
+    <div class="doc-wrap">
+        <div class="cover-page">
+            <div class="cover-title">Internship Report</div>
+            <div class="cover-project-title">{{ report.projectTitle }}</div>
+
+            {% if cover_logos and cover_logos|length > 0 %}
+            <div class="logo-row">
+                {% for logo in cover_logos %}
+                <img class="logo" src="{{ logo }}" alt="logo">
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="cover-info-box">
+                <div class="cover-info-row">
+                    <span class="cover-info-label">Student Name:</span>
+                    <span class="cover-info-value">{{ report.user.name }}</span>
+                </div>
+                <div class="cover-info-row">
+                    <span class="cover-info-label">Roll No:</span>
+                    <span class="cover-info-value">{{ report.rollNumber or '-' }}</span>
+                </div>
+                <div class="cover-info-row">
+                    <span class="cover-info-label">Enrollment No:</span>
+                    <span class="cover-info-value">{{ report.user.enrollmentNumber if report.user else '-' }}</span>
+                </div>
+                <div class="cover-info-row">
+                    <span class="cover-info-label">Degree / Major:</span>
+                    <span class="cover-info-value">{{ report.degree.name if report.degree else '-' }} / {{ report.major.name if report.major else '-' }}</span>
+                </div>
+                <div class="cover-info-row">
+                    <span class="cover-info-label">Academic Year:</span>
+                    <span class="cover-info-value">{{ report.academicYear or '-' }}</span>
+                </div>
+                <div class="cover-info-row">
+                    <span class="cover-info-label">Internship Title:</span>
+                    <span class="cover-info-value">{{ report.internshipTitle or '-' }}</span>
+                </div>
+                {% if college %}
+                <div class="cover-info-row">
+                    <span class="cover-info-label">College:</span>
+                    <span class="cover-info-value">{{ college.name }}</span>
+                </div>
+                {% endif %}
+                {% if university %}
+                <div class="cover-info-row">
+                    <span class="cover-info-label">University:</span>
+                    <span class="cover-info-value">{{ university.name }}</span>
+                </div>
+                {% endif %}
+                {% if industry %}
+                <div class="cover-info-row">
+                    <span class="cover-info-label">Industry:</span>
+                    <span class="cover-info-value">{{ industry.name }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="report-page toc" style="page-break-after: always;">
+            {% if layout_settings and layout_settings.showHeader %}
+            <div class="page-header">
+                <span>{{ layout_settings.headerLeft }}</span>
+                <span>{{ layout_settings.headerRight }}</span>
+            </div>
+            {% endif %}
+
+            <div class="page-content">
+                <div class="toc-title">Table Of Contents</div>
+                <div>
+                    {% for section in sections %}
+                    <div class="toc-item">
+                        <span class="toc-item-title">{{ section.title }}</span>
+                        <span class="toc-item-page">{{ loop.index + 2 }}</span>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            {% if layout_settings and layout_settings.showFooter %}
+            <div class="page-footer">
+                <span>{{ layout_settings.footerText }}</span>
+            </div>
+            {% endif %}
+        </div>
+
+        {% for section in sections %}
+        <div class="report-page section-page">
+            {% if layout_settings and layout_settings.showHeader %}
+            <div class="page-header">
+                <span>{{ layout_settings.headerLeft }}</span>
+                <span>{{ layout_settings.headerRight }}</span>
+            </div>
+            {% endif %}
+
+            <div class="page-content">
+                <div class="section-title">{{ section.title }}</div>
+                {% set normalized = section.content
+                |replace('\\n', '\n')
+                |replace('<br>', '\n')
+                |replace('<br/>', '\n')
+                |replace('<br />', '\n')
+                |replace('&lt;br&gt;', '\n')
+                |replace('&lt;br/&gt;', '\n')
+                |replace('&lt;br /&gt;', '\n')
+                |replace('</p>', '\n\n')
+                |replace('<p>', '')
+                |replace('&lt;/p&gt;', '\n\n')
+                |replace('&lt;p&gt;', '') %}
+
+                {# TOP images #}
+                {% if section.images_top is defined and section.images_top %}
+                    {% for img in section.images_top %}
+                    <div style="text-align:center; margin-bottom:10pt; page-break-inside:avoid;">
+                        <img src="{{ img.url }}"
+                             style="width:{{ img.widthPercent|default(100) }}%; max-width:100%; height:auto;"
+                             alt="{{ img.caption|default('') }}">
+                        {% if img.caption %}
+                        <p style="font-size:9pt;color:#555;margin-top:3pt;text-align:center;">{{ img.caption }}</p>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+
+                <div class="section-content">
+                    {% if section.images_middle is defined and section.images_middle %}
+                        {% set paragraphs = normalized.split('\n\n') %}
+                        {% set mid = (paragraphs|length // 2) %}
+                        {% for p in paragraphs[:mid] %}
+                            {% if p.strip() %}
+                            <p style="text-align:justify;text-indent:8mm;margin:0 0 8pt 0;line-height:1.8;">
+                                {{ p.strip()|replace('\n','<br>')|safe }}
+                            </p>
+                            {% endif %}
+                        {% endfor %}
+                        {% for img in section.images_middle %}
+                        <div style="text-align:center;margin:10pt 0;page-break-inside:avoid;">
+                            <img src="{{ img.url }}"
+                                 style="width:{{ img.widthPercent|default(100) }}%;max-width:100%;height:auto;"
+                                 alt="{{ img.caption|default('') }}">
+                            {% if img.caption %}
+                            <p style="font-size:9pt;color:#555;margin-top:3pt;text-align:center;">{{ img.caption }}</p>
+                            {% endif %}
+                        </div>
+                        {% endfor %}
+                        {% for p in paragraphs[mid:] %}
+                            {% if p.strip() %}
+                            <p style="text-align:justify;text-indent:8mm;margin:0 0 8pt 0;line-height:1.8;">
+                                {{ p.strip()|replace('\n','<br>')|safe }}
+                            </p>
+                            {% endif %}
+                        {% endfor %}
+                    {% else %}
+                        {% for p in normalized.split('\n\n') %}
+                            {% if p.strip() %}
+                            <p style="text-align:justify;text-indent:8mm;margin:0 0 8pt 0;line-height:1.8;">
+                                {{ p.strip()|replace('\n','<br>')|safe }}
+                            </p>
+                            {% endif %}
+                        {% endfor %}
+                    {% endif %}
+                </div>
+
+                {# BOTTOM images #}
+                {% if section.images_bottom is defined and section.images_bottom %}
+                    {% for img in section.images_bottom %}
+                    <div style="text-align:center;margin-top:10pt;page-break-inside:avoid;">
+                        <img src="{{ img.url }}"
+                             style="width:{{ img.widthPercent|default(100) }}%;max-width:100%;height:auto;"
+                             alt="{{ img.caption|default('') }}">
+                        {% if img.caption %}
+                        <p style="font-size:9pt;color:#555;margin-top:3pt;text-align:center;">{{ img.caption }}</p>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                {% endif %}
+            </div>
+
+            {% if layout_settings and layout_settings.showFooter %}
+            <div class="page-footer">
+                <span>{{ layout_settings.footerText }}</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+</body>
+</html>

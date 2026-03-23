@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard - Anti-Report{% endblock %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col-md-8">
+        <h2 class="mb-1">Admin Dashboard</h2>
+        <p class="text-muted mb-0">Overview of students, reports and master data.</p>
+    </div>
+    <div class="col-md-4 text-md-end mt-3 mt-md-0" id="revenueBox"></div>
+    <div class="col-12 mt-3" id="quickLinks"></div>
+    <div class="col-12 mt-4">
+        <div class="row" id="statsContainer">
+            <div class="col-12 text-center" id="statsLoading">
+                <div class="spinner-border text-primary" role="status"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', async () => {
+        const token = localStorage.getItem('token');
+        if (!token) {
+            window.location.href = '/login';
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/admin/stats', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+
+            if (res.status === 401 || res.status === 403) {
+                localStorage.removeItem('token');
+                window.location.href = '/login';
+                return;
+            }
+
+            const data = await res.json();
+            const container = document.getElementById('statsContainer');
+            
+            const cards = [
+                ['Total Students', data.totalUsers, 'primary'],
+                ['Total Reports', data.totalReports, 'success'],
+                ['Generated', data.generated, 'info'],
+                ['Pending/Generating', data.pending, 'warning text-dark'],
+                ['Degrees', data.totalDegrees, 'secondary'],
+                ['Majors', data.totalMajors, 'dark'],
+                ['Universities', data.totalUniversities, 'primary'],
+                ['Colleges', data.totalColleges, 'success'],
+                ['Industries', data.totalIndustries, 'info'],
+                ['Internship Types', data.totalTypes, 'secondary']
+            ];
+
+            container.innerHTML = cards.map(c => `
+                <div class="col-md-3 mb-3">
+                    <div class="card bg-${c[2]} text-white shadow-sm h-100">
+                        <div class="card-body">
+                            <h6 class="card-title mb-2">${c[0]}</h6>
+                            <h3 class="mb-0">${c[1] ?? 0}</h3>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+
+            document.getElementById('revenueBox').innerHTML = `
+                <div class="card shadow-sm border-success">
+                    <div class="card-body py-2 px-3">
+                        <div class="text-muted small">Total Revenue</div>
+                        <div class="h4 mb-0 text-success">₹${Number(data.totalRevenue || 0).toLocaleString()}</div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('quickLinks').innerHTML = `
+                <div class="d-flex flex-wrap gap-2">
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/users">Students</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/reports">Reports</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/degrees">Degrees</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/majors">Majors</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/universities">Universities</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/colleges">Colleges</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/industries">Industries</a>
+                    <a class="btn btn-outline-primary btn-sm" href="/admin/types">Types</a>
+                </div>
+            `;
+        } catch (e) {
+            document.getElementById('statsLoading').innerHTML = `<div class="alert alert-danger">Failed to load stats.</div>`;
+        }
+    });
+</script>
+{% endblock %}

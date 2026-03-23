@@ -1,0 +1,671 @@
+{% extends "base.html" %}
+
+{% block title %}Report Editor - Anti-Report{% endblock %}
+
+{% block content %}
+<div class="row mb-3 align-items-center">
+    <div class="col-md-6">
+        <h2 id="pageTitle">Loading Report...</h2>
+    </div>
+    <div class="col-md-6 text-end">
+        <span id="statusBadge" class="badge bg-secondary me-2">Loading</span>
+        <button class="btn btn-outline-secondary me-2" onclick="window.history.back()">Back</button>
+        <button class="btn btn-success" id="downloadPdfBtn" onclick="downloadPdf()">
+            <i class="bi bi-file-pdf"></i> Download PDF
+        </button>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mb-4" id="reportTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button class="nav-link active" id="editor-tab" data-bs-toggle="tab" data-bs-target="#editor-pane" type="button" role="tab" aria-controls="editor-pane" aria-selected="true">
+            <i class="bi bi-pencil-square"></i> Editor
+        </button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button class="nav-link" id="preview-tab" data-bs-toggle="tab" data-bs-target="#preview-pane" type="button" role="tab" aria-controls="preview-pane" aria-selected="false">
+            <i class="bi bi-eye"></i> Live Preview
+        </button>
+    </li>
+    <li class="nav-item" id="imageTabNavItem" style="display:none;" role="presentation">
+        <a class="nav-link" id="images-tab-btn" data-bs-toggle="tab" href="#imagesPanel">📷 Images</a>
+    </li>
+</ul>
+
+<div class="tab-content" id="reportTabsContent">
+    <!-- Editor Pane -->
+    <div class="tab-pane fade show active" id="editor-pane" role="tabpanel" aria-labelledby="editor-tab">
+        <div class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="card-title mb-0">Edit Sections</h5>
+                    <button class="btn btn-primary btn-sm" onclick="saveEdits()" id="saveBtn">
+                        <i class="bi bi-save"></i> Save Changes
+                    </button>
+                </div>
+                <div class="border rounded p-3 mb-4 bg-light-subtle">
+                    <h6 class="mb-3">Cover Logos</h6>
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-3">
+                            <label class="form-label">Logo Count</label>
+                            <select id="logoCount" class="form-select">
+                                <option value="0">0</option>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                            </select>
+                        </div>
+                        <div class="col-md-9">
+                            <div id="logoSlots" class="row g-2"></div>
+                        </div>
+                    </div>
+                    <small class="text-muted d-block mt-2">Tip: If no custom logos uploaded, college and industry logos are used automatically.</small>
+                </div>
+                <div class="border rounded p-3 mb-4 bg-light-subtle">
+                    <h6 class="mb-3">Header & Footer</h6>
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="showHeader">
+                                <label class="form-check-label" for="showHeader">Show Header</label>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="form-check">
+                                <input class="form-check-input" type="checkbox" id="showFooter">
+                                <label class="form-check-label" for="showFooter">Show Footer</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Footer Text</label>
+                            <input type="text" class="form-control" id="footerText">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Header Left</label>
+                            <input type="text" class="form-control" id="headerLeft">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Header Right</label>
+                            <input type="text" class="form-control" id="headerRight">
+                        </div>
+                    </div>
+                </div>
+                <!-- Dynamic Editor Sections -->
+                <div id="editorSections">
+                    <div class="text-center text-muted">Loading content...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Preview Pane -->
+    <div class="tab-pane fade" id="preview-pane" role="tabpanel" aria-labelledby="preview-tab">
+        <div class="card shadow-sm">
+            <div class="card-body p-0" style="height: 800px;">
+                <iframe id="pdfPreviewFrame" src="" width="100%" height="100%" style="border:none;"></iframe>
+            </div>
+        </div>
+    </div>
+    <div class="tab-pane fade" id="imagesPanel">
+        <div id="imageManagerContainer" class="p-3">
+            <p class="text-muted">Loading image manager...</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/login';
+    const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Content-Type': 'application/json'
+    };
+
+    const pathParts = window.location.pathname.split('/');
+    const reportId = pathParts[pathParts.length - 1];
+    
+    let reportData = null;
+    let editableContent = {}; // Stores live edits
+    let logoFileNames = {};
+    let sectionImages = {};
+    let imagesEnabled = false;
+
+    const normalizeEditorText = (value) => {
+        let text = value == null ? '' : String(value);
+        text = text.replace(/\r\n?/g, '\n');
+
+        // Decode escaped HTML once/twice to handle webhook-escaped payloads.
+        for (let i = 0; i < 2; i++) {
+            const ta = document.createElement('textarea');
+            ta.innerHTML = text;
+            const decoded = ta.value;
+            if (decoded === text) break;
+            text = decoded;
+        }
+
+        text = text.replace(/<\s*br\s*\/?\s*>/gi, '\n');
+        text = text.replace(/<\s*\/\s*p\s*>/gi, '\n\n');
+        text = text.replace(/<\s*p\b[^>]*>/gi, '');
+        text = text.replace(/<\s*\/?\s*div\b[^>]*>/gi, '\n');
+        text = text.replace(/<\s*\/?\s*li\b[^>]*>/gi, '\n');
+        text = text.replace(/<[^>]+>/g, '');
+        text = text.replace(/\n{3,}/g, '\n\n');
+        return text.trim();
+    };
+
+    const sanitizeEditableContent = (content) => {
+        const out = {};
+        Object.entries(content || {}).forEach(([key, val]) => {
+            if (String(key).startsWith('__')) {
+                out[key] = val;
+            } else {
+                out[key] = normalizeEditorText(val);
+            }
+        });
+        return out;
+    };
+
+    const getLayoutSettings = (content = {}, report = null) => {
+        const raw = content.__layout;
+        const defaults = {
+            showHeader: true,
+            showFooter: true,
+            headerLeft: report?.user?.name || 'Internship Report',
+            headerRight: report?.projectTitle || report?.major?.name || 'Project Report',
+            footerText: 'Prepared as part of internship academic submission',
+        };
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return defaults;
+        return {
+            showHeader: raw.showHeader !== false,
+            showFooter: raw.showFooter !== false,
+            headerLeft: typeof raw.headerLeft === 'string' ? raw.headerLeft : defaults.headerLeft,
+            headerRight: typeof raw.headerRight === 'string' ? raw.headerRight : defaults.headerRight,
+            footerText: typeof raw.footerText === 'string' ? raw.footerText : defaults.footerText,
+        };
+    };
+
+    const writeLayoutSettings = (next) => {
+        editableContent = {
+            ...editableContent,
+            __layout: {
+                showHeader: next.showHeader !== false,
+                showFooter: next.showFooter !== false,
+                headerLeft: next.headerLeft || '',
+                headerRight: next.headerRight || '',
+                footerText: next.footerText || '',
+            }
+        };
+    };
+
+    const renderLayoutControls = () => {
+        const l = getLayoutSettings(editableContent, reportData);
+        const showHeader = document.getElementById('showHeader');
+        const showFooter = document.getElementById('showFooter');
+        const headerLeft = document.getElementById('headerLeft');
+        const headerRight = document.getElementById('headerRight');
+        const footerText = document.getElementById('footerText');
+
+        if (!showHeader || !showFooter || !headerLeft || !headerRight || !footerText) return;
+
+        showHeader.checked = l.showHeader;
+        showFooter.checked = l.showFooter;
+        headerLeft.value = l.headerLeft || '';
+        headerRight.value = l.headerRight || '';
+        footerText.value = l.footerText || '';
+
+        const onUpdate = () => {
+            writeLayoutSettings({
+                showHeader: showHeader.checked,
+                showFooter: showFooter.checked,
+                headerLeft: headerLeft.value,
+                headerRight: headerRight.value,
+                footerText: footerText.value,
+            });
+        };
+
+        [showHeader, showFooter, headerLeft, headerRight, footerText].forEach(el => {
+            if (!el.dataset.bound) {
+                el.addEventListener('change', onUpdate);
+                el.addEventListener('input', onUpdate);
+                el.dataset.bound = '1';
+            }
+        });
+    };
+
+    const getCoverSettings = (content = {}) => {
+        const raw = content.__cover;
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+            return { logoCount: 2, logos: [] };
+        }
+        const parsedCount = Number(raw.logoCount);
+        const logoCount = Number.isFinite(parsedCount) ? Math.max(0, Math.min(4, parsedCount)) : 2;
+        const logos = Array.isArray(raw.logos)
+            ? raw.logos.filter(v => typeof v === 'string' && v.trim())
+            : [];
+        return { logoCount, logos };
+    };
+
+    const writeCoverSettings = (next) => {
+        editableContent = {
+            ...editableContent,
+            __cover: {
+                logoCount: Math.max(0, Math.min(4, Number(next.logoCount) || 0)),
+                logos: Array.isArray(next.logos) ? next.logos : [],
+            }
+        };
+    };
+
+    const updateLogoCount = (value) => {
+        const current = getCoverSettings(editableContent);
+        const nextCount = Math.max(0, Math.min(4, Number(value) || 0));
+        writeCoverSettings({ logoCount: nextCount, logos: current.logos.slice(0, nextCount) });
+        renderLogoControls();
+    };
+
+    const uploadLogoAt = (index, file) => {
+        if (!file) return;
+        logoFileNames[index] = file.name;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const current = getCoverSettings(editableContent);
+            const logos = [...current.logos];
+            logos[index] = typeof reader.result === 'string' ? reader.result : '';
+            writeCoverSettings({ logoCount: current.logoCount, logos });
+            renderLogoControls();
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const removeLogoAt = (index) => {
+        const current = getCoverSettings(editableContent);
+        const logos = [...current.logos];
+        logos[index] = '';
+        delete logoFileNames[index];
+        writeCoverSettings({ logoCount: current.logoCount, logos });
+        renderLogoControls();
+    };
+
+    const renderLogoControls = () => {
+        const { logoCount, logos } = getCoverSettings(editableContent);
+        const logoCountSelect = document.getElementById('logoCount');
+        const slots = document.getElementById('logoSlots');
+        if (!logoCountSelect || !slots) return;
+
+        logoCountSelect.value = String(logoCount);
+        slots.innerHTML = '';
+
+        for (let i = 0; i < logoCount; i++) {
+            const hasLogo = !!logos[i];
+            const fileName = logoFileNames[i] || (hasLogo ? `uploaded_logo_${i + 1}.png` : 'No file selected');
+            const col = document.createElement('div');
+            col.className = 'col-md-6';
+            col.innerHTML = `
+                <div class="border rounded p-2 bg-white">
+                    <div class="small mb-2">Logo ${i + 1}</div>
+                    <input type="file" class="form-control form-control-sm logo-input" data-index="${i}" accept="image/*">
+                    <div class="mt-2 d-flex justify-content-between align-items-center">
+                        <div class="text-truncate ${hasLogo ? 'text-success fw-semibold bg-success-subtle border border-success-subtle rounded px-2 py-1' : 'text-muted'}" style="max-width: 70%;" title="${fileName}">
+                            ${hasLogo ? '<i class="bi bi-check-circle-fill me-1"></i>' : ''}${fileName}
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-danger logo-remove" data-index="${i}">Remove</button>
+                    </div>
+                </div>
+            `;
+            slots.appendChild(col);
+        }
+
+        slots.querySelectorAll('.logo-input').forEach(input => {
+            input.addEventListener('change', (e) => {
+                const idx = Number(e.target.getAttribute('data-index'));
+                const file = e.target.files && e.target.files[0];
+                uploadLogoAt(idx, file);
+            });
+        });
+
+        slots.querySelectorAll('.logo-remove').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                const idx = Number(e.target.getAttribute('data-index'));
+                removeLogoAt(idx);
+            });
+        });
+    };
+
+    function initImageManager(reportData, sectionsArray) {
+        imagesEnabled = reportData.imagesEnabled === true;
+        sectionImages = reportData.sectionImages || {};
+
+        const navItem = document.getElementById('imageTabNavItem');
+        if (navItem) {
+            navItem.style.display = imagesEnabled ? '' : 'none';
+        }
+
+        renderImageManager(sectionsArray);
+    }
+
+    function renderImageManager(sectionsArray) {
+        const container = document.getElementById('imageManagerContainer');
+        if (!container) return;
+
+        if (!imagesEnabled) {
+            container.innerHTML = '<p class="text-muted">Images are not enabled for this report type.</p>';
+            return;
+        }
+
+        container.innerHTML = sectionsArray.map(([key, title]) => `
+            <div class="card mb-3">
+                <div class="card-header fw-bold">${title}</div>
+                <div class="card-body">
+                    <div id="imgList_${key}" class="d-flex flex-wrap gap-2 mb-2">
+                        ${renderImageThumbnails(key, sectionImages[key] || [])}
+                    </div>
+                    <label class="btn btn-outline-primary btn-sm">
+                        + Upload Image
+                        <input type="file" accept="image/jpeg,image/png,image/gif,image/webp"
+                               style="display:none" onchange="uploadSectionImage('${key}', this)">
+                    </label>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    function renderImageThumbnails(sectionKey, images) {
+        if (!images || !images.length) return '<p class="text-muted small">No images uploaded yet.</p>';
+        return images.map(img => `
+            <div class="border rounded p-2" style="width:210px;">
+                <img src="${img.url}" style="width:100%;height:120px;object-fit:cover;border-radius:4px;"
+                     onerror="this.src='/static/img/placeholder.png'">
+                <select class="form-select form-select-sm mt-1"
+                        onchange="updateSectionImage('${sectionKey}','${img.filename}','position',this.value)">
+                    <option value="top" ${img.position==='top' ?'selected':''}>Top of section</option>
+                    <option value="middle" ${img.position==='middle'?'selected':''}>Middle of section</option>
+                    <option value="bottom" ${img.position==='bottom'?'selected':''}>Bottom of section</option>
+                </select>
+                <input type="text" class="form-control form-control-sm mt-1"
+                       placeholder="Caption (optional)" value="${img.caption||''}"
+                       onchange="updateSectionImage('${sectionKey}','${img.filename}','caption',this.value)">
+                <div class="d-flex align-items-center gap-1 mt-1">
+                    <small>Width:</small>
+                    <input type="range" class="form-range" min="30" max="100"
+                           value="${img.widthPercent||100}"
+                           oninput="this.nextElementSibling.textContent=this.value+'%'"
+                           onchange="updateSectionImage('${sectionKey}','${img.filename}','widthPercent',this.value)">
+                    <small>${img.widthPercent||100}%</small>
+                </div>
+                <button class="btn btn-outline-danger btn-sm w-100 mt-1"
+                        onclick="deleteSectionImage('${sectionKey}','${img.filename}')">🗑 Remove</button>
+            </div>
+        `).join('');
+    }
+
+    async function uploadSectionImage(sectionKey, input) {
+        const file = input.files[0];
+        if (!file) return;
+
+        const allowedTypes = ['image/jpeg','image/png','image/gif','image/webp'];
+        if (!allowedTypes.includes(file.type)) {
+            alert('Invalid file type. Use JPG, PNG, GIF, or WEBP.');
+            input.value = '';
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('image', file);
+
+        try {
+            const res = await fetch(`/api/reports/${reportId}/images/${sectionKey}`, {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${token}` },
+                body: formData
+            });
+            const data = await res.json();
+            if (!res.ok) { alert(data.message || 'Upload failed'); return; }
+
+            if (!sectionImages[sectionKey]) sectionImages[sectionKey] = [];
+            sectionImages[sectionKey].push(data.image);
+            document.getElementById(`imgList_${sectionKey}`).innerHTML =
+                renderImageThumbnails(sectionKey, sectionImages[sectionKey]);
+            refreshPdfPreview();
+        } catch (err) {
+            alert('Network error during upload.');
+        } finally {
+            input.value = '';
+        }
+    }
+
+    async function updateSectionImage(sectionKey, filename, field, value) {
+        const imgs = sectionImages[sectionKey] || [];
+        const img = imgs.find(i => i.filename === filename);
+        if (img) img[field] = field === 'widthPercent' ? parseInt(value) : value;
+
+        try {
+            const res = await fetch(`/api/reports/${reportId}/images/${sectionKey}/${filename}`, {
+                method: 'PUT',
+                headers: { ...headers },
+                body: JSON.stringify({ [field]: value })
+            });
+            if (res.ok) refreshPdfPreview();
+        } catch (err) {
+            console.error('Failed to update image metadata:', err);
+        }
+    }
+
+    async function deleteSectionImage(sectionKey, filename) {
+        if (!confirm('Remove this image from the report?')) return;
+        try {
+            const res = await fetch(`/api/reports/${reportId}/images/${sectionKey}/${filename}`, {
+                method: 'DELETE',
+                headers
+            });
+            if (!res.ok) { alert('Failed to delete image.'); return; }
+            sectionImages[sectionKey] = (sectionImages[sectionKey] || []).filter(i => i.filename !== filename);
+            document.getElementById(`imgList_${sectionKey}`).innerHTML =
+                renderImageThumbnails(sectionKey, sectionImages[sectionKey]);
+            refreshPdfPreview();
+        } catch (err) {
+            alert('Network error during delete.');
+        }
+    }
+
+    window.uploadSectionImage = uploadSectionImage;
+    window.updateSectionImage = updateSectionImage;
+    window.deleteSectionImage = deleteSectionImage;
+    
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadReport();
+        
+        // Listen for tab switch to trigger PDF generation when preview is clicked
+        const previewTabEl = document.getElementById('preview-tab');
+        previewTabEl.addEventListener('shown.bs.tab', function (event) {
+            refreshPdfPreview();
+        });
+    });
+
+    const loadReport = async () => {
+        try {
+            const res = await fetch(`/api/reports/${reportId}`, {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            
+            if (!res.ok) {
+                document.getElementById('pageTitle').innerText = 'Report Not Found';
+                document.getElementById('editorSections').innerHTML = '<div class="alert alert-danger">Error loading report. It may have been deleted.</div>';
+                return;
+            }
+            
+            reportData = await res.json();
+            
+            document.getElementById('pageTitle').innerText = reportData.projectTitle || 'Untitled Report';
+            
+            const badge = document.getElementById('statusBadge');
+            badge.innerText = reportData.status.toUpperCase();
+            if (reportData.status === 'generated' || reportData.status === 'edited') badge.className = 'badge bg-success me-2';
+            else if (reportData.status === 'generating') badge.className = 'badge bg-warning text-dark me-2';
+            
+            // Build editable context
+            editableContent = reportData.editedContent && Object.keys(reportData.editedContent).length > 0
+                ? reportData.editedContent
+                : reportData.generatedContent || {};
+            editableContent = sanitizeEditableContent(editableContent);
+                
+            const titles = reportData.generatedTitles || {};
+            
+            const editorDiv = document.getElementById('editorSections');
+            
+            if (Object.keys(editableContent).length === 0) {
+                if (reportData.status === 'generating') {
+                    editorDiv.innerHTML = '<div class="alert alert-info border-0"><div class="spinner-border spinner-border-sm me-2"></div> AI is currently drafting your report. This page will automatically refresh. Please wait...</div>';
+                    setTimeout(loadReport, 10000); // check again in 10s
+                } else {
+                    editorDiv.innerHTML = '<div class="alert alert-warning">No content available.</div>';
+                }
+                document.getElementById('downloadPdfBtn').disabled = true;
+                return;
+            }
+            
+            document.getElementById('downloadPdfBtn').disabled = false;
+            
+            // Render textareas
+            let html = '';
+            for (const [key, text] of Object.entries(editableContent)) {
+                if (String(key).startsWith('__')) continue;
+                const title = titles[key] || key;
+                html += `
+                    <div class="mb-4">
+                        <label class="form-label fw-bold">${title}</label>
+                        <textarea class="form-control section-editor" data-key="${key}" rows="8">${text}</textarea>
+                    </div>
+                `;
+            }
+            editorDiv.innerHTML = html;
+            
+            // Add listeners to sync state
+            document.querySelectorAll('.section-editor').forEach(ta => {
+                ta.addEventListener('input', (e) => {
+                    const k = e.target.getAttribute('data-key');
+                    editableContent[k] = e.target.value;
+                });
+            });
+
+            document.getElementById('logoCount').addEventListener('change', (e) => updateLogoCount(e.target.value));
+            renderLogoControls();
+            renderLayoutControls();
+
+            const sectionsForImageManager = Object.entries(editableContent)
+                .filter(([key]) => !String(key).startsWith('__'))
+                .map(([key]) => [
+                    key,
+                    (reportData.generatedTitles && reportData.generatedTitles[key]) || key
+                ]);
+            initImageManager(reportData, sectionsForImageManager);
+            
+            // Initial render of PDF
+            refreshPdfPreview();
+            
+        } catch (e) {
+            console.error(e);
+        }
+    };
+
+    const saveEdits = async () => {
+        const btn = document.getElementById('saveBtn');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Saving...';
+        btn.disabled = true;
+        
+        try {
+            const res = await fetch(`/api/reports/${reportId}/content`, {
+                method: 'PUT',
+                headers: { 
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json' 
+                },
+                body: JSON.stringify({ editedContent: sanitizeEditableContent(editableContent) })
+            });
+            
+            if (res.ok) {
+                btn.innerHTML = '<i class="bi bi-check"></i> Saved';
+                setTimeout(() => {
+                    btn.innerHTML = '<i class="bi bi-save"></i> Save Changes';
+                    btn.disabled = false;
+                }, 2000);
+                refreshPdfPreview();
+            } else {
+                alert('Failed to save.');
+                btn.innerHTML = '<i class="bi bi-save"></i> Save Changes';
+                btn.disabled = false;
+            }
+        } catch (e) {
+            alert('Network error.');
+            btn.innerHTML = '<i class="bi bi-save"></i> Save Changes';
+            btn.disabled = false;
+        }
+    };
+
+    const refreshPdfPreview = async () => {
+        const previewFrame = document.getElementById('pdfPreviewFrame');
+        if (!previewFrame) return;
+        if (!reportData || Object.keys(editableContent).length === 0) return;
+        
+        try {
+            const res = await fetch(`/api/reports/${reportId}/pdf-preview`, {
+                method: 'POST',
+                headers: { 
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json' 
+                },
+                body: JSON.stringify({ editedContent: sanitizeEditableContent(editableContent) })
+            });
+            
+            if (res.ok) {
+                const blob = await res.blob();
+                if (previewFrame._blobUrl) {
+                    URL.revokeObjectURL(previewFrame._blobUrl);
+                }
+                const objUrl = URL.createObjectURL(blob);
+                previewFrame._blobUrl = objUrl;
+                previewFrame.src = objUrl;
+            }
+        } catch (e) {
+            console.error('Failed to render PDF preview:', e);
+        }
+    };
+
+    const downloadPdf = async () => {
+        const btn = document.getElementById('downloadPdfBtn');
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Generating...';
+        btn.disabled = true;
+
+        try {
+            const res = await fetch(`/api/reports/${reportId}/pdf-preview`, {
+                method: 'POST',
+                headers: { 
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json' 
+                },
+                body: JSON.stringify({ editedContent: sanitizeEditableContent(editableContent) })
+            });
+            
+            if (res.ok) {
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = `${reportData.projectTitle || 'Report'}.pdf`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+            } else {
+                alert('Failed to download PDF.');
+            }
+        } catch (e) {
+            alert('Failed to download PDF.');
+        } finally {
+            btn.innerHTML = '<i class="bi bi-file-pdf"></i> Download PDF';
+            btn.disabled = false;
+        }
+    };
+</script>
+{% endblock %}

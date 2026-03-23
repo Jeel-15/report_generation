@@ -1,0 +1,242 @@
+{% extends "base.html" %}
+
+{% block title %}Create Report - Student{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-9">
+        <h2 class="mb-3">Generate Internship Report</h2>
+        <p class="text-muted">Profile data is pre-filled. Add project details and generate report.</p>
+
+        <div id="profileBlock" class="alert alert-warning d-none">
+            Complete your profile details before generating report.
+            <a href="/student/profile" class="alert-link">Go to profile</a>
+        </div>
+
+        <form id="createReportForm" class="d-none">
+            <div id="formError" class="alert alert-danger d-none"></div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h5 class="mb-3">Degree & Major</h5>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Degree *</label>
+                            <select class="form-select" id="degreeSelect" required></select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Major *</label>
+                            <select class="form-select" id="majorSelect" required></select>
+                            <div class="form-text" id="majorInfo"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h5 class="mb-3">Project & Internship</h5>
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label">Project Title *</label>
+                            <input type="text" class="form-control" id="projectTitle" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Internship Title</label>
+                            <input type="text" class="form-control" id="internshipTitle">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Academic Year</label>
+                            <input type="text" class="form-control" id="academicYear" placeholder="2025-2026">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Position / Role</label>
+                            <input type="text" class="form-control" id="positionTitle">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Duration</label>
+                            <input type="text" class="form-control" id="duration" placeholder="e.g. 6 weeks">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="startDate">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="endDate">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mb-3">
+                <div class="card-body">
+                    <h5 class="mb-3">Work Summary</h5>
+                    <div class="mb-3">
+                        <label class="form-label">Brief Description *</label>
+                        <textarea class="form-control" id="briefDescription" rows="5" required></textarea>
+                    </div>
+                    <div>
+                        <label class="form-label">Key Skills</label>
+                        <input type="text" class="form-control" id="keySkills" placeholder="React, Python, Lab Testing...">
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-100" id="submitBtn">
+                <i class="bi bi-robot"></i> Generate Report
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const token = localStorage.getItem('token');
+    if (!token) window.location.href = '/login';
+
+    let profile = null;
+    let degrees = [];
+    let majors = [];
+
+    const authHeaders = { 'Authorization': `Bearer ${token}` };
+
+    const setOptions = (el, items, selected = '', labelKey = 'name') => {
+        el.innerHTML = '<option value="">Select</option>' + (items || []).map(i => {
+            const selectedAttr = String(selected) === String(i._id) ? 'selected' : '';
+            return `<option value="${i._id}" ${selectedAttr}>${i[labelKey]}</option>`;
+        }).join('');
+    };
+
+    const loadMajors = async (degreeId, selected = '') => {
+        const majorSelect = document.getElementById('majorSelect');
+        if (!degreeId) {
+            majors = [];
+            setOptions(majorSelect, []);
+            return;
+        }
+        const res = await fetch(`/api/student/majors/${degreeId}`, { headers: authHeaders });
+        majors = await res.json();
+        setOptions(majorSelect, majors, selected);
+        renderMajorInfo(selected || majorSelect.value);
+    };
+
+    const renderMajorInfo = async (majorId) => {
+        if (!majorId) {
+            document.getElementById('majorInfo').textContent = '';
+            return;
+        }
+        const res = await fetch(`/api/student/major/${majorId}`, { headers: authHeaders });
+        const major = await res.json();
+        document.getElementById('majorInfo').textContent =
+            `Language: ${major.reportLanguage || 'English'} | Content: ${major.reportContentType || 'Text'}`;
+    };
+
+    const bootstrapForm = async () => {
+        const [profileRes, degreeRes] = await Promise.all([
+            fetch('/api/student/profile', { headers: authHeaders }),
+            fetch('/api/student/degrees', { headers: authHeaders })
+        ]);
+
+        profile = await profileRes.json();
+        degrees = await degreeRes.json();
+
+        if (!profile.profileCompleted) {
+            document.getElementById('profileBlock').classList.remove('d-none');
+            return;
+        }
+
+        const form = document.getElementById('createReportForm');
+        form.classList.remove('d-none');
+
+        const degreeSelect = document.getElementById('degreeSelect');
+        setOptions(degreeSelect, degrees, profile.degree?._id || '');
+
+        if (profile.degree?._id) {
+            await loadMajors(profile.degree._id, profile.major?._id || '');
+        } else {
+            setOptions(document.getElementById('majorSelect'), []);
+        }
+
+        document.getElementById('degreeSelect').addEventListener('change', async (e) => {
+            await loadMajors(e.target.value, '');
+        });
+
+        document.getElementById('majorSelect').addEventListener('change', async (e) => {
+            await renderMajorInfo(e.target.value);
+        });
+    };
+
+    document.addEventListener('DOMContentLoaded', async () => {
+        try {
+            await bootstrapForm();
+        } catch(e) {
+            console.error(e);
+            document.getElementById('formError').innerText = 'Unable to load form data.';
+            document.getElementById('formError').classList.remove('d-none');
+        }
+    });
+
+    document.getElementById('createReportForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const btn = document.getElementById('submitBtn');
+        const errAlert = document.getElementById('formError');
+        
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> AI is generating your report...';
+        errAlert.classList.add('d-none');
+        
+        const payload = {
+            degree: document.getElementById('degreeSelect').value,
+            major: document.getElementById('majorSelect').value,
+            projectTitle: document.getElementById('projectTitle').value,
+            internshipTitle: document.getElementById('internshipTitle').value,
+            academicYear: document.getElementById('academicYear').value,
+            positionTitle: document.getElementById('positionTitle').value,
+            duration: document.getElementById('duration').value,
+            startDate: document.getElementById('startDate').value,
+            endDate: document.getElementById('endDate').value,
+            supervisorName: profile?.supervisorName || '',
+            supervisorContact: profile?.supervisorContact || '',
+            briefDescription: document.getElementById('briefDescription').value,
+            keySkills: document.getElementById('keySkills').value
+        };
+
+        if (!payload.major || !payload.projectTitle || !payload.briefDescription) {
+            errAlert.innerText = 'Please fill required fields.';
+            errAlert.classList.remove('d-none');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-robot"></i> Generate Report';
+            return;
+        }
+        
+        try {
+            const res = await fetch('/api/reports', {
+                method: 'POST',
+                headers: { 
+                    'Authorization': `Bearer ${token}`,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+            
+            const data = await res.json();
+            if (res.ok) {
+                window.location.href = `/student/report/${data.reportId}`;
+            } else {
+                errAlert.innerText = data.message || 'Generation failed.';
+                errAlert.classList.remove('d-none');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="bi bi-robot"></i> Generate Report';
+            }
+        } catch (err) {
+            errAlert.innerText = 'Network Error.';
+            errAlert.classList.remove('d-none');
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-robot"></i> Generate Report';
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Reports{% endblock %}
+
+{% block content %}
+<h3 class="mb-3">All Reports</h3>
+<div class="card shadow-sm">
+  <div class="card-body table-responsive">
+    <table class="table table-striped align-middle">
+      <thead><tr><th>Title</th><th>User</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="5" class="text-center">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const token = localStorage.getItem('token');
+if (!token) location.href = '/login';
+const headers = { 'Authorization': `Bearer ${token}` };
+
+async function load() {
+  const res = await fetch('/api/admin/reports', { headers });
+  const data = await res.json();
+  document.getElementById('rows').innerHTML = (data || []).map(r => `
+    <tr>
+      <td>${r.projectTitle || '-'}</td>
+      <td>${r.user?.name || '-'}</td>
+      <td>${r.status}</td>
+      <td>${r.createdAt ? new Date(r.createdAt).toLocaleString() : '-'}</td>
+      <td>
+        <a class="btn btn-sm btn-outline-primary" href="/student/report/${r._id}">Open</a>
+        <button class="btn btn-sm btn-outline-danger" onclick='del("${r._id}")'>Delete</button>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="5" class="text-center">No reports</td></tr>';
+}
+
+async function del(id) {
+  if (!confirm('Delete report?')) return;
+  await fetch(`/api/admin/reports/${id}`, { method: 'DELETE', headers });
+  load();
+}
+
+document.addEventListener('DOMContentLoaded', load);
+</script>
+{% endblock %}
