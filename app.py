@@ -56,5 +56,5 @@ def serve_report_image(filename):
 
 if __name__ == '__main__':
     # Run on 5001 to avoid conflicting with original backend on 5000
-    port = int(os.getenv('PORT', 5001))
+    port = int(os.getenv('PORT', 5000))
     app.run(debug=True, host='0.0.0.0', port=port)

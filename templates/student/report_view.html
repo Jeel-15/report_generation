@@ -388,7 +388,7 @@
                        onchange="updateSectionImage('${sectionKey}','${img.filename}','caption',this.value)">
                 <div class="d-flex align-items-center gap-1 mt-1">
                     <small>Width:</small>
-                    <input type="range" class="form-range" min="30" max="100"
+                          <input type="range" class="form-range" min="10" max="100"
                            value="${img.widthPercent||100}"
                            oninput="this.nextElementSibling.textContent=this.value+'%'"
                            onchange="updateSectionImage('${sectionKey}','${img.filename}','widthPercent',this.value)">
@@ -488,46 +488,80 @@
             const res = await fetch(`/api/reports/${reportId}`, {
                 headers: { 'Authorization': `Bearer ${token}` }
             });
-            
+
             if (!res.ok) {
                 document.getElementById('pageTitle').innerText = 'Report Not Found';
-                document.getElementById('editorSections').innerHTML = '<div class="alert alert-danger">Error loading report. It may have been deleted.</div>';
+                document.getElementById('editorSections').innerHTML = 
+                    '<div class="alert alert-danger">Error loading report. It may have been deleted.</div>';
                 return;
             }
-            
+
             reportData = await res.json();
-            
+
             document.getElementById('pageTitle').innerText = reportData.projectTitle || 'Untitled Report';
-            
+
+            // ── Status badge ────────────────────────────────────
             const badge = document.getElementById('statusBadge');
-            badge.innerText = reportData.status.toUpperCase();
-            if (reportData.status === 'generated' || reportData.status === 'edited') badge.className = 'badge bg-success me-2';
-            else if (reportData.status === 'generating') badge.className = 'badge bg-warning text-dark me-2';
-            
-            // Build editable context
+            const status = reportData.status || '';
+            if (status === 'generated' || status === 'edited') {
+                badge.innerText = 'READY';
+                badge.className = 'badge bg-success me-2';
+            } else if (status === 'generating') {
+                badge.innerText = 'GENERATING';
+                badge.className = 'badge bg-warning text-dark me-2';
+            } else if (status === 'error') {
+                badge.innerText = 'ERROR';
+                badge.className = 'badge bg-danger me-2';
+            } else {
+                badge.innerText = status.toUpperCase();
+                badge.className = 'badge bg-secondary me-2';
+            }
+
+            // ── If still generating — show spinner and poll ─────
+            const editorDiv = document.getElementById('editorSections');
+
+            if (status === 'generating') {
+                editorDiv.innerHTML = `
+                    <div class="alert alert-info border-0 d-flex align-items-center gap-3">
+                        <div class="spinner-border spinner-border-sm flex-shrink-0" role="status"></div>
+                        <div>
+                            <strong>AI is generating your report...</strong><br>
+                            <small class="text-muted">This usually takes 1–2 minutes. This page checks automatically every 10 seconds.</small>
+                        </div>
+                    </div>`;
+                document.getElementById('downloadPdfBtn').disabled = true;
+                setTimeout(loadReport, 10000);
+                return;
+            }
+
+            // ── If hard error ────────────────────────────────────
+            if (status === 'error') {
+                editorDiv.innerHTML = `
+                    <div class="alert alert-danger">
+                        <strong>Generation failed.</strong> Please go back and create a new report, or contact support.
+                    </div>`;
+                document.getElementById('downloadPdfBtn').disabled = true;
+                return;
+            }
+
+            // ── Build editable content ───────────────────────────
             editableContent = reportData.editedContent && Object.keys(reportData.editedContent).length > 0
                 ? reportData.editedContent
                 : reportData.generatedContent || {};
             editableContent = sanitizeEditableContent(editableContent);
-                
+
             const titles = reportData.generatedTitles || {};
-            
-            const editorDiv = document.getElementById('editorSections');
-            
-            if (Object.keys(editableContent).length === 0) {
-                if (reportData.status === 'generating') {
-                    editorDiv.innerHTML = '<div class="alert alert-info border-0"><div class="spinner-border spinner-border-sm me-2"></div> AI is currently drafting your report. This page will automatically refresh. Please wait...</div>';
-                    setTimeout(loadReport, 10000); // check again in 10s
-                } else {
-                    editorDiv.innerHTML = '<div class="alert alert-warning">No content available.</div>';
-                }
+
+            // ── No content yet (edge case) ────────────────────────
+            if (Object.keys(editableContent).filter(k => !String(k).startsWith('__')).length === 0) {
+                editorDiv.innerHTML = '<div class="alert alert-warning">No content available.</div>';
                 document.getElementById('downloadPdfBtn').disabled = true;
                 return;
             }
-            
+
             document.getElementById('downloadPdfBtn').disabled = false;
-            
-            // Render textareas
+
+            // ── Render textareas ─────────────────────────────────
             let html = '';
             for (const [key, text] of Object.entries(editableContent)) {
                 if (String(key).startsWith('__')) continue;
@@ -536,12 +570,11 @@
                     <div class="mb-4">
                         <label class="form-label fw-bold">${title}</label>
                         <textarea class="form-control section-editor" data-key="${key}" rows="8">${text}</textarea>
-                    </div>
-                `;
+                    </div>`;
             }
             editorDiv.innerHTML = html;
-            
-            // Add listeners to sync state
+
+            // ── Sync state on edit ───────────────────────────────
             document.querySelectorAll('.section-editor').forEach(ta => {
                 ta.addEventListener('input', (e) => {
                     const k = e.target.getAttribute('data-key');
@@ -549,10 +582,17 @@
                 });
             });
 
-            document.getElementById('logoCount').addEventListener('change', (e) => updateLogoCount(e.target.value));
+            // ── Logo count listener (bind once) ──────────────────
+            const logoCountEl = document.getElementById('logoCount');
+            if (!logoCountEl.dataset.bound) {
+                logoCountEl.addEventListener('change', (e) => updateLogoCount(e.target.value));
+                logoCountEl.dataset.bound = '1';
+            }
+
             renderLogoControls();
             renderLayoutControls();
 
+            // ── Image manager ────────────────────────────────────
             const sectionsForImageManager = Object.entries(editableContent)
                 .filter(([key]) => !String(key).startsWith('__'))
                 .map(([key]) => [
@@ -560,12 +600,17 @@
                     (reportData.generatedTitles && reportData.generatedTitles[key]) || key
                 ]);
             initImageManager(reportData, sectionsForImageManager);
-            
-            // Initial render of PDF
-            refreshPdfPreview();
-            
+
+            // ── Initial PDF preview (only if on preview tab) ─────
+            const previewPane = document.getElementById('preview-pane');
+            if (previewPane && previewPane.classList.contains('active')) {
+                refreshPdfPreview();
+            }
+
         } catch (e) {
-            console.error(e);
+            console.error('loadReport error:', e);
+            document.getElementById('editorSections').innerHTML =
+                '<div class="alert alert-danger">Network error loading report.</div>';
         }
     };
 

@@ -493,10 +493,19 @@ def create_report(current_user):
             "reportConfig": {
                 "language": major_doc.reportLanguage,
                 "contentType": major_doc.reportContentType,
-                "policy": major_doc.reportPolicy.to_mongo().to_dict() if major_doc.reportPolicy else {}
-            }
+                "policy": major_doc.reportPolicy.to_mongo().to_dict() if major_doc.reportPolicy else {},
+                "aiContext": major_doc.aiPromptContext or '',
+                "employmentData": ' '.join([
+                    f"{e.companyType}: {e.positions}"
+                    for e in (major_doc.employmentOpportunities or [])
+                ]) if major_doc.employmentOpportunities else '',
+                # ✅ ADD THIS — always send sections, empty list if none configured
+                "sections": [
+                    {"key": s.key, "title": s.title, "description": s.description}
+                    for s in (major_doc.reportSections or [])
+                ],
+            },
         }
-
         # Fire to n8n
         n8n_url = os.getenv('N8N_WEBHOOK_URL')
         if n8n_url:
@@ -618,49 +627,47 @@ from utils.pdf import generate_pdf_from_html
 @student_bp.route('/reports/<report_id>/pdf-preview', methods=['POST'])
 @token_required
 def generate_pdf_preview(current_user, report_id):
-    data = request.get_json() or {}
-    incoming_edited = data.get('editedContent') if isinstance(data.get('editedContent'), dict) else None
-    
-    try:
-        r = Report.objects(id=report_id, user=current_user.id).first()
-        if not r:
-            return jsonify({'message': 'Not found'}), 404
-        
-        content = incoming_edited or r.editedContent or r.generatedContent or {}
-        sections = _build_pdf_sections(r, content, request)
-        cover_logos = _resolve_cover_logos(content, r, request)
-        layout_settings = _resolve_layout_settings(content, r)
-            
-        college = College.objects(id=r.college.id).first() if r.college else None
-        university = University.objects(id=r.university.id).first() if r.university else None
-        industry = Industry.objects(id=r.industry.id).first() if r.industry else None
-            
-        # 1. Render HTML with Jinja template
-        html_string = render_template(
-            'pdf_template.html',
-            report=r,
-            college=college,
-            university=university,
-            industry=industry,
-            cover_logos=cover_logos,
-            layout_settings=layout_settings,
-            sections=sections
-        )
-        
-        # 2. Convert to PDF using Playwright
-        pdf_bytes = generate_pdf_from_html(html_string)
-        
-        # 3. Return as PDF stream
-        return send_file(
-            io.BytesIO(pdf_bytes),
-            mimetype='application/pdf',
-            as_attachment=False,
-            download_name=f"{r.projectTitle}.pdf"
-        )
-        
-    except Exception as e:
-        return jsonify({'message': str(e)}), 500
+    from routes.reports import (
+        _build_pdf_sections,
+        _resolve_cover_logos,
+        _resolve_layout_settings,
+    )
 
+    data = request.get_json() or {}
+    edited_content = data.get('editedContent') if isinstance(data.get('editedContent'), dict) else None
+
+    r = Report.objects(id=report_id, user=current_user.id).first()
+    if not r:
+        return jsonify({'message': 'Not found'}), 404
+
+    content = edited_content or r.editedContent or r.generatedContent or {}
+    sections = _build_pdf_sections(r, content, request)
+    cover_logos = _resolve_cover_logos(content, r, request)
+    layout_settings = _resolve_layout_settings(content, r)
+
+    college = College.objects(id=r.college.id).first() if r.college else None
+    university = University.objects(id=r.university.id).first() if r.university else None
+    industry = Industry.objects(id=r.industry.id).first() if r.industry else None
+
+    html_string = render_template(
+        'pdf_template.html',
+        report=r,
+        college=college,
+        university=university,
+        industry=industry,
+        cover_logos=cover_logos,
+        layout_settings=layout_settings,
+        sections=sections,
+    )
+
+    pdf_bytes = generate_pdf_from_html(html_string)
+
+    return send_file(
+        io.BytesIO(pdf_bytes),
+        mimetype='application/pdf',
+        as_attachment=False,
+        download_name=f"{r.projectTitle or 'preview'}.pdf"
+    )
 
 @student_bp.route('/reports/<report_id>/images/<section_key>', methods=['POST'])
 @token_required

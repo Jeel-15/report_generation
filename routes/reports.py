@@ -22,6 +22,30 @@ REPORT_IMAGE_UPLOAD_FOLDER = os.path.join('static', 'uploads', 'report_images')
 logging.basicConfig(level=logging.DEBUG)
 
 
+def _detect_text_direction(text):
+    """
+    Detect if text is RTL (Arabic, Urdu, Hebrew, Persian).
+    Returns 'rtl' or 'ltr'.
+    Works universally — no language name needed.
+    """
+    if not text:
+        return 'ltr'
+    # RTL Unicode ranges:
+    # Arabic: \u0600-\u06FF
+    # Arabic Supplement: \u0750-\u077F  
+    # Hebrew: \u0590-\u05FF
+    # Arabic Presentation Forms: \uFB50-\uFDFF, \uFE70-\uFEFF
+    rtl_pattern = re.compile(
+        r'[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]'
+    )
+    # Count RTL vs total characters
+    rtl_chars = len(rtl_pattern.findall(text))
+    total_chars = len(text.strip())
+    if total_chars == 0:
+        return 'ltr'
+    # If more than 20% of characters are RTL → it's RTL text
+    return 'rtl' if (rtl_chars / total_chars) > 0.2 else 'ltr'
+
 def _humanize_key(key=''):
     return str(key).replace('_', ' ').replace('-', ' ').title()
 
@@ -99,7 +123,10 @@ def _normalize_asset_url(url, request):
     if url.startswith('http://') or url.startswith('https://'):
         return url
 
-    base_backend_url = os.getenv('BACKEND_URL', request.host_url.rstrip('/')).rstrip('/')
+    # Always resolve report assets against the current request host.
+    # This avoids stale BACKEND_URL values (for example expired ngrok URLs)
+    # breaking image rendering inside PDF preview/download.
+    base_backend_url = request.host_url.rstrip('/')
     if url.startswith('/'):
         return f"{base_backend_url}{url}"
     return f"{base_backend_url}/{url.lstrip('/')}"
@@ -178,7 +205,66 @@ def _is_images_enabled(report):
     section_images = getattr(report, 'sectionImages', None) or {}
     return any(isinstance(v, list) and len(v) > 0 for v in section_images.values())
 
+def _build_pdf_sections(report, content, request_obj=None):
+    titles = report.generatedTitles or {}
+    major_sections = [s for s in (report.major.reportSections or []) if s and s.key] if report.major else []
 
+    sections = []
+    used_keys = set()
+
+    # Keep configured section order first
+    for section in major_sections:
+        key = str(section.key)
+        text = _normalize_section_text((content or {}).get(key, ''))
+        if not text:
+            continue
+        sections.append({
+            'key': key,
+            'title': titles.get(key) or section.title or _humanize_key(key),
+            'content': text,
+            'direction': _detect_text_direction(text),       # ✅ here
+            'is_rtl': _detect_text_direction(text) == 'rtl', # ✅ here
+        })
+        used_keys.add(key)
+
+    # Append any extra generated sections not in configured list
+    for key, value in (content or {}).items():
+        key = str(key)
+        if key in used_keys or key.startswith('__'):
+            continue
+        text = _normalize_section_text(value)
+        if not text:
+            continue
+        sections.append({
+            'key': key,
+            'title': titles.get(key) or _humanize_key(key),
+            'content': text,
+            'direction': _detect_text_direction(text),       # ✅ here
+            'is_rtl': _detect_text_direction(text) == 'rtl', # ✅ here
+        })
+
+    # Add image data and finalize direction
+    section_images = getattr(report, 'sectionImages', None) or {}
+    for section in sections:
+        key = section['key']
+        imgs = section_images.get(key, [])
+        if not isinstance(imgs, list):
+            imgs = []
+
+        normalized_imgs = []
+        for img in imgs:
+            if not isinstance(img, dict):
+                continue
+            item = dict(img)
+            if request_obj is not None:
+                item['url'] = _normalize_asset_url(item.get('url', ''), request_obj)
+            normalized_imgs.append(item)
+
+        section['images_top']    = [i for i in normalized_imgs if i.get('position') == 'top']
+        section['images_middle'] = [i for i in normalized_imgs if i.get('position') == 'middle']
+        section['images_bottom'] = [i for i in normalized_imgs if i.get('position') == 'bottom']
+
+    return sections
 def _build_pdf_sections(report, content, request_obj=None):
     titles = report.generatedTitles or {}
     major_sections = [s for s in (report.major.reportSections or []) if s and s.key] if report.major else []
@@ -235,7 +321,8 @@ def _build_pdf_sections(report, content, request_obj=None):
         section['images_top'] = [i for i in normalized_imgs if i.get('position') == 'top']
         section['images_middle'] = [i for i in normalized_imgs if i.get('position') == 'middle']
         section['images_bottom'] = [i for i in normalized_imgs if i.get('position') == 'bottom']
-
+        section['direction'] = _detect_text_direction(section['content'])
+        section['is_rtl'] = section['direction'] == 'rtl'
     return sections
 
 
@@ -364,7 +451,7 @@ def download_pdf(current_user, report_id):
         layout_settings=layout_settings,
         sections=sections,
     )
-    base_url = os.getenv('BACKEND_URL', request.host_url.rstrip('/')).rstrip('/')
+    base_url = request.host_url.rstrip('/')
     html_string = html_string.replace(
         '<head>',
         f'<head><base href="{base_url}/">',
@@ -418,7 +505,7 @@ def pdf_preview(current_user, report_id):
         layout_settings=layout_settings,
         sections=sections,
     )
-    base_url = os.getenv('BACKEND_URL', request.host_url.rstrip('/')).rstrip('/')
+    base_url = request.host_url.rstrip('/')
     html_string = html_string.replace(
         '<head>',
         f'<head><base href="{base_url}/">',

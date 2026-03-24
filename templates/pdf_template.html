@@ -4,13 +4,8 @@
     <meta charset="UTF-8">
     <title>{{ report.projectTitle }}</title>
     <style>
-        * {
-            box-sizing: border-box;
-        }
-        @page {
-            size: A4;
-            margin: 20mm;
-        }
+        * { box-sizing: border-box; }
+        @page { size: A4; margin: 20mm; }
         body {
             font-family: 'Times New Roman', Times, serif;
             font-size: 12pt;
@@ -19,12 +14,8 @@
             margin: 0;
             padding: 0;
         }
-        .doc-wrap {
-            padding: 0;
-        }
-        .report-page {
-            page-break-inside: avoid-page;
-        }
+        .doc-wrap { padding: 0; }
+        .report-page { page-break-inside: avoid-page; }
         .section-page {
             page-break-before: always;
             page-break-inside: auto;
@@ -41,9 +32,7 @@
             page-break-after: avoid;
             page-break-inside: avoid;
         }
-        .page-content {
-            display: block;
-        }
+        .page-content { display: block; }
         .page-footer {
             font-size: 9pt;
             color: #555;
@@ -139,7 +128,6 @@
             page-break-inside: avoid;
         }
         .section-content {
-            text-align: justify;
             font-size: 12pt;
             line-height: 1.8;
             color: #1a1a1a;
@@ -149,13 +137,16 @@
             orphans: 3;
             widows: 3;
         }
-        .section-content br + br {
-            display: block;
-            margin-top: 8pt;
+        .section-content.rtl-content {
+            direction: rtl;
+            text-align: right;
+            unicode-bidi: bidi-override;
         }
-        .toc {
-            padding-top: 0;
+        .section-content.ltr-content {
+            direction: ltr;
+            text-align: justify;
         }
+        .toc { padding-top: 0; }
         .toc-title {
             font-size: 15pt;
             font-weight: bold;
@@ -175,10 +166,7 @@
             border-bottom: 1px dotted #999;
             padding-bottom: 2pt;
         }
-        .toc-item-title {
-            font-weight: normal;
-            color: #111;
-        }
+        .toc-item-title { font-weight: normal; color: #111; }
         .toc-item-page {
             font-weight: bold;
             color: #111;
@@ -189,6 +177,8 @@
 </head>
 <body>
     <div class="doc-wrap">
+
+        <!-- COVER PAGE -->
         <div class="cover-page">
             <div class="cover-title">Internship Report</div>
             <div class="cover-project-title">{{ report.projectTitle }}</div>
@@ -247,6 +237,7 @@
             </div>
         </div>
 
+        <!-- TABLE OF CONTENTS -->
         <div class="report-page toc" style="page-break-after: always;">
             {% if layout_settings and layout_settings.showHeader %}
             <div class="page-header">
@@ -274,8 +265,10 @@
             {% endif %}
         </div>
 
+        <!-- SECTIONS -->
         {% for section in sections %}
         <div class="report-page section-page">
+
             {% if layout_settings and layout_settings.showHeader %}
             <div class="page-header">
                 <span>{{ layout_settings.headerLeft }}</span>
@@ -284,19 +277,25 @@
             {% endif %}
 
             <div class="page-content">
-                <div class="section-title">{{ section.title }}</div>
+
+                {# Section title — direction from Python detection #}
+                <div class="section-title" style="direction: {{ section.direction | default('ltr') }}; text-align: {{ 'right' if section.is_rtl else 'left' }};">
+                    {{ section.title }}
+                </div>
+
+                {# Normalize content — strip HTML tags #}
                 {% set normalized = section.content
-                |replace('\\n', '\n')
-                |replace('<br>', '\n')
-                |replace('<br/>', '\n')
-                |replace('<br />', '\n')
-                |replace('&lt;br&gt;', '\n')
-                |replace('&lt;br/&gt;', '\n')
-                |replace('&lt;br /&gt;', '\n')
-                |replace('</p>', '\n\n')
-                |replace('<p>', '')
-                |replace('&lt;/p&gt;', '\n\n')
-                |replace('&lt;p&gt;', '') %}
+                    |replace('\\n', '\n')
+                    |replace('<br>', '\n')
+                    |replace('<br/>', '\n')
+                    |replace('<br />', '\n')
+                    |replace('&lt;br&gt;', '\n')
+                    |replace('&lt;br/&gt;', '\n')
+                    |replace('&lt;br /&gt;', '\n')
+                    |replace('</p>', '\n\n')
+                    |replace('<p>', '')
+                    |replace('&lt;/p&gt;', '\n\n')
+                    |replace('&lt;p&gt;', '') %}
 
                 {# TOP images #}
                 {% if section.images_top is defined and section.images_top %}
@@ -312,17 +311,25 @@
                     {% endfor %}
                 {% endif %}
 
-                <div class="section-content">
+                {# Section content — RTL/LTR auto-detected #}
+                <div class="section-content {{ 'rtl-content' if section.is_rtl else 'ltr-content' }}">
+
                     {% if section.images_middle is defined and section.images_middle %}
+                        {# Split content at middle for mid-images #}
                         {% set paragraphs = normalized.split('\n\n') %}
                         {% set mid = (paragraphs|length // 2) %}
                         {% for p in paragraphs[:mid] %}
                             {% if p.strip() %}
-                            <p style="text-align:justify;text-indent:8mm;margin:0 0 8pt 0;line-height:1.8;">
-                                {{ p.strip()|replace('\n','<br>')|safe }}
-                            </p>
+                            <p style="
+                                direction: {{ section.direction | default('ltr') }};
+                                text-align: {{ 'right' if section.is_rtl else 'justify' }};
+                                text-indent: {{ '0' if section.is_rtl else '8mm' }};
+                                margin: 0 0 8pt 0;
+                                line-height: 1.8;
+                            ">{{ p.strip()|replace('\n','<br>')|safe }}</p>
                             {% endif %}
                         {% endfor %}
+
                         {% for img in section.images_middle %}
                         <div style="text-align:center;margin:10pt 0;page-break-inside:avoid;">
                             <img src="{{ img.url }}"
@@ -333,22 +340,34 @@
                             {% endif %}
                         </div>
                         {% endfor %}
+
                         {% for p in paragraphs[mid:] %}
                             {% if p.strip() %}
-                            <p style="text-align:justify;text-indent:8mm;margin:0 0 8pt 0;line-height:1.8;">
-                                {{ p.strip()|replace('\n','<br>')|safe }}
-                            </p>
+                            <p style="
+                                direction: {{ section.direction | default('ltr') }};
+                                text-align: {{ 'right' if section.is_rtl else 'justify' }};
+                                text-indent: {{ '0' if section.is_rtl else '8mm' }};
+                                margin: 0 0 8pt 0;
+                                line-height: 1.8;
+                            ">{{ p.strip()|replace('\n','<br>')|safe }}</p>
                             {% endif %}
                         {% endfor %}
+
                     {% else %}
+                        {# No middle images — render all paragraphs #}
                         {% for p in normalized.split('\n\n') %}
                             {% if p.strip() %}
-                            <p style="text-align:justify;text-indent:8mm;margin:0 0 8pt 0;line-height:1.8;">
-                                {{ p.strip()|replace('\n','<br>')|safe }}
-                            </p>
+                            <p style="
+                                direction: {{ section.direction | default('ltr') }};
+                                text-align: {{ 'right' if section.is_rtl else 'justify' }};
+                                text-indent: {{ '0' if section.is_rtl else '8mm' }};
+                                margin: 0 0 8pt 0;
+                                line-height: 1.8;
+                            ">{{ p.strip()|replace('\n','<br>')|safe }}</p>
                             {% endif %}
                         {% endfor %}
                     {% endif %}
+
                 </div>
 
                 {# BOTTOM images #}
@@ -364,6 +383,7 @@
                     </div>
                     {% endfor %}
                 {% endif %}
+
             </div>
 
             {% if layout_settings and layout_settings.showFooter %}
@@ -371,8 +391,10 @@
                 <span>{{ layout_settings.footerText }}</span>
             </div>
             {% endif %}
+
         </div>
         {% endfor %}
+
     </div>
 </body>
 </html>
